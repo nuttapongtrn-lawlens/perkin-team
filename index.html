@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>งานทีม Perkin</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#1b1f24;--mut:#6b7480;--line:#e3e8e4;--g:#06C755;--gd:#04a548;--red:#e5484d;--amber:#b7791f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.bar{position:sticky;top:0;z-index:2;background:var(--g);color:#fff;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center}
+.bar b{font-size:18px}.bar small{opacity:.9}
+.tabs{position:sticky;top:48px;z-index:2;display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;background:none;border:0;color:var(--mut);padding:12px;min-height:48px;border-bottom:3px solid transparent;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--gd);border-color:var(--g)}
+main{padding:14px;max-width:560px;margin:0 auto}
+.hello{color:var(--mut);margin:2px 0 12px}
+.task{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.task .n{font-weight:600}
+.task.isdone{opacity:.6}.task.isdone .n{text-decoration:line-through}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-top:4px}
+.chip{font-size:13px;border-radius:999px;padding:2px 10px;font-weight:600;white-space:nowrap}
+.c-todo{background:#eef1f4;color:var(--mut)}.c-late{background:#fde8e8;color:var(--red)}.c-soon{background:#fdf3e1;color:var(--amber)}.c-done{background:#e3f7ea;color:var(--gd)}
+.btn{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--g);color:#fff;font:inherit;font-weight:700;margin-top:10px}
+.btn.dark{background:var(--ink)}.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.5}
+button:focus-visible,input:focus-visible{outline:3px solid #9be3b6;outline-offset:2px}
+.person{margin-bottom:16px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;margin-bottom:6px}
+.ph span{font-weight:500;font-size:14px;color:var(--mut)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:6px;font-size:15px}
+.row.late{background:#fdeeee;border-color:#f6caca}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.empty,.center{text-align:center;color:var(--mut);padding:40px 10px}
+.pick{display:grid;gap:10px;margin-top:12px}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;border-radius:999px;padding:8px 14px;min-height:42px}
+.pill[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.sheet form{background:var(--card);width:min(560px,100%);border-radius:20px 20px 0 0;padding:18px 16px max(22px,env(safe-area-inset-bottom))}
+.sheet h2{font-size:20px;margin:0 0 8px}
+label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
+input[type=text],input[type=date]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:46px}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:92vw;text-align:center}
+.toast.on{display:block}
+.demo{background:#fff6d6;color:#6b5200;font-size:13px;text-align:center;padding:6px}
+</style>
+</head>
+<body>
+<div id="demo" class="demo" hidden>โหมดทดลอง: ยังไม่ได้ใส่ LIFF_ID และ API_URL ข้อมูลเป็นตัวอย่าง</div>
+<div class="bar"><b>งานทีม Perkin</b><small id="me-label"></small></div>
+<div class="tabs" id="tabs" role="tablist" hidden>
+  <button role="tab" id="t-me" aria-selected="true">งานของฉัน</button>
+  <button role="tab" id="t-team" aria-selected="false">งานทั้งทีม</button>
+</div>
+<main id="view"><div class="center">กำลังโหลด…</div></main>
+
+<div class="sheet" id="sheet">
+  <form id="form">
+    <h2>+ สั่งงานใหม่</h2>
+    <label for="f-name">ชื่องาน</label>
+    <input type="text" id="f-name" maxlength="200" placeholder="เช่น ทำคลิป TikTok" required>
+    <label>ให้ใครทำ</label>
+    <div class="who" id="f-who"></div>
+    <label for="f-due">วันส่ง</label>
+    <input type="date" id="f-due" required>
+    <div class="two"><button type="button" class="btn ghost" id="f-cancel" style="margin:0">ยกเลิก</button><button type="submit" class="btn" style="margin:0">สั่งงาน</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ====== ตั้งค่า: ใส่ 2 ค่านี้ ====== */
+const LIFF_ID = '2012892648-c2jlQ9hz';   // เช่น '2001234567-AbCdEfGh' จาก LINE Developers
+const API_URL = 'https://script.google.com/macros/s/AKfycbxTOQ4dAW5AsvMnUyxLNoEA_EwaSN-xLgMCjjmS9KHMjtBCLnNsLMLbx1Vn8ZOZpw08UA/exec';   // URL ของ Apps Script ที่ลงท้ายด้วย /exec
+/* ================================== */
+
+const DEMO = !LIFF_ID || !API_URL;
+const TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const fmt = d => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d; const x = new Date(d + 'T00:00:00'); return x.getDate() + ' ' + TH[x.getMonth()]; };
+const days = d => Math.round((new Date(d + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5);
+
+let state = { me: null, team: [], freeNames: [], tasks: [] };
+let tab = 'me', pick = null, busy = false;
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- เชื่อมหลังบ้าน ---------- */
+const demoDb = {
+  team: [{ name: 'นนท์', uid: 'demo' }, { name: 'นัชชา', uid: 'x' }, { name: 'ภู', uid: 'x' }, { name: 'ตอง', uid: '' }],
+  tasks: [
+    { id: 'a1', name: 'ทักร้านขอราคาเซ็ตสมุด', who: 'นนท์', due: shift(2), done: false },
+    { id: 'a2', name: 'ทำคลิป TikTok โปรปีใหม่', who: 'ตอง', due: shift(4), done: false },
+    { id: 'a3', name: 'ส่งข่าวครึ่งเดือนให้ทีม', who: 'นัชชา', due: shift(-1), done: false },
+    { id: 'a4', name: 'ระบบลิงก์ชวนเพื่อน', who: 'ภู', due: shift(9), done: false }
+  ]
+};
+function shift(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+async function api(action, data = {}) {
+  if (DEMO) {
+    const meRow = demoDb.team.find(t => t.uid === 'demo');
+    const me = meRow ? meRow.name : null;
+    if (action === 'add') demoDb.tasks.push({ id: 'd' + Date.now(), name: data.task, who: data.who, due: data.due, done: false });
+    if (action === 'done') { const t = demoDb.tasks.find(t => t.id === data.id); if (t) t.done = true; }
+    return { ok: true, me, team: demoDb.team.map(t => t.name), freeNames: demoDb.team.filter(t => !t.uid).map(t => t.name), tasks: demoDb.tasks };
+  }
+  const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, idToken: liff.getIDToken(), ...data }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'เกิดข้อผิดพลาด');
+  return out;
+}
+
+/* ---------- ส่งข้อความลงแชทในชื่อคนกด ---------- */
+function canSend() {
+  if (DEMO || !liff.isInClient()) return false;
+  const c = liff.getContext();
+  return !!c && ['utou', 'group', 'room'].includes(c.type);
+}
+async function sendToChat(text) {
+  if (!canSend()) { toast(DEMO ? 'โหมดทดลอง: ของจริงจะส่งข้อความนี้ลงกลุ่ม' : 'เปิดจากลิงก์ในกลุ่มไลน์ เพื่อส่งข้อความลงกลุ่ม'); return false; }
+  try { await liff.sendMessages([{ type: 'text', text: text.slice(0, 4900) }]); return true; }
+  catch (e) { toast('ส่งข้อความลงกลุ่มไม่สำเร็จ'); return false; }
+}
+
+/* ---------- แสดงผล ---------- */
+function status(t) {
+  if (t.done) return ['c-done', '✅ เสร็จแล้ว'];
+  const d = days(t.due);
+  if (isNaN(d)) return ['c-todo', 'ไม่มีวันส่ง'];
+  if (d < 0) return ['c-late', 'เลยกำหนด ' + (-d) + ' วัน'];
+  if (d === 0) return ['c-soon', 'ส่งวันนี้'];
+  if (d <= 2) return ['c-soon', 'อีก ' + d + ' วัน'];
+  return ['c-todo', 'อีก ' + d + ' วัน'];
+}
+const byDue = (a, b) => (a.done - b.done) || String(a.due).localeCompare(String(b.due));
+
+function render() {
+  $('me-label').textContent = state.me ? 'เปิดโดย ' + state.me : '';
+  if (!state.me) return renderRegister();
+  $('tabs').hidden = false;
+  $('t-me').setAttribute('aria-selected', tab === 'me');
+  $('t-team').setAttribute('aria-selected', tab === 'team');
+  let h = '';
+  if (tab === 'me') {
+    const mine = state.tasks.filter(t => t.who === state.me).sort(byDue);
+    const open = mine.filter(t => !t.done).length;
+    h = `<p class="hello">สวัสดี ${esc(state.me)} · งานค้าง ${open} งาน</p>` +
+      (mine.length ? mine.map(t => { const [c, l] = status(t); return `<div class="task${t.done ? ' isdone' : ''}"><div class="n">${esc(t.name)}</div><div class="meta"><span>ส่ง ${esc(fmt(t.due))}</span><span class="chip ${c}">${l}</span></div>${t.done ? '' : `<button class="btn" data-done="${esc(t.id)}">เสร็จแล้ว ✅</button>`}</div>`; }).join('') : '<div class="empty">ยังไม่มีงาน 🎉</div>');
+  } else {
+    h = state.team.map(name => {
+      const list = state.tasks.filter(t => t.who === name).sort(byDue);
+      const openList = list.filter(t => !t.done);
+      const late = openList.filter(t => days(t.due) < 0).length;
+      const rows = openList.length ? openList.map(t => { const [c, l] = status(t); return `<div class="row${c === 'c-late' ? ' late' : ''}"><span>${esc(t.name)}</span><span class="chip ${c}">${l}</span></div>`; }).join('') : '<div class="row"><span style="color:var(--mut)">ไม่มีงานค้าง</span></div>';
+      return `<div class="person"><div class="ph">${esc(name)}<span>ค้าง ${openList.length}${late ? ` · <b style="color:var(--red)">เลยกำหนด ${late}</b>` : ''}</span></div>${rows}</div>`;
+    }).join('') + `<div class="actions"><button class="btn dark" id="add">+ สั่งงาน</button><button class="btn" id="summary">📋 ส่งสรุปลงกลุ่ม</button></div>`;
+  }
+  $('view').innerHTML = h;
+}
+
+function renderRegister() {
+  $('tabs').hidden = true;
+  $('view').innerHTML = `<p class="hello">ครั้งแรก เลือกชื่อของคุณในทีม (เลือกครั้งเดียว)</p>` +
+    (state.freeNames.length ? `<div class="pick">${state.freeNames.map(n => `<button class="pill" data-reg="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<div class="empty">ไม่มีชื่อว่าง ให้คุณนนท์เพิ่มชื่อในแท็บ "ทีม" ของชีต</div>');
+}
+
+function summaryText() {
+  const lines = ['📋 งานค้างวันนี้ (' + fmt(todayStr()) + ')'];
+  for (const name of state.team) {
+    const open = state.tasks.filter(t => t.who === name && !t.done).sort(byDue);
+    if (!open.length) { lines.push('', name + ' · ไม่มีงานค้าง ✅'); continue; }
+    lines.push('', name);
+    for (const t of open) { const d = days(t.due); const mark = d < 0 ? ' 🔴 เลย ' + (-d) + ' วัน' : d <= 2 ? ' 🟡' : ''; lines.push('• ' + t.name + ' (ส่ง ' + fmt(t.due) + ')' + mark); }
+  }
+  return lines.join('\n');
+}
+
+/* ---------- ปุ่มต่างๆ ---------- */
+async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { toast(e.message); } finally { busy = false; } }
+
+document.addEventListener('click', e => {
+  const reg = e.target.closest('[data-reg]');
+  if (reg) return run(async () => { state = await api('register', { name: reg.dataset.reg }); render(); toast('ยินดีต้อนรับ ' + state.me); });
+  const d = e.target.closest('[data-done]');
+  if (d) return run(async () => { const t = state.tasks.find(x => x.id === d.dataset.done); state = await api('done', { id: d.dataset.done }); render(); if (t) await sendToChat('✅ ส่งงานแล้ว: ' + t.name); });
+  if (e.target.id === 'summary') return run(async () => { state = await api('load'); render(); const ok = await sendToChat(summaryText()); if (ok) toast('ส่งสรุปลงกลุ่มแล้ว'); });
+  if (e.target.id === 'add') { pick = state.team[0] || null; renderWho(); $('f-name').value = ''; $('f-due').value = shift(3); $('sheet').classList.add('on'); $('f-name').focus(); return; }
+  const w = e.target.closest('[data-w]'); if (w) { pick = w.dataset.w; renderWho(); return; }
+  if (e.target.id === 'f-cancel' || e.target.id === 'sheet') $('sheet').classList.remove('on');
+});
+function renderWho() { $('f-who').innerHTML = state.team.map(n => `<button type="button" class="pill" data-w="${esc(n)}" aria-pressed="${n === pick}">${esc(n)}</button>`).join(''); }
+$('t-me').onclick = () => { tab = 'me'; render(); };
+$('t-team').onclick = () => { tab = 'team'; render(); };
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const task = $('f-name').value.trim(), due = $('f-due').value;
+  if (!task || !due || !pick) return toast('กรอกชื่องาน เลือกคน และวันส่งให้ครบ');
+  run(async () => {
+    state = await api('add', { task, who: pick, due });
+    $('sheet').classList.remove('on'); render();
+    await sendToChat('📌 งานใหม่\nงาน: ' + task + '\nคนทำ: ' + pick + '\nส่ง: ' + fmt(due));
+  });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('sheet').classList.remove('on'); });
+
+/* ---------- เริ่มต้น ---------- */
+(async () => {
+  try {
+    if (DEMO) { $('demo').hidden = false; }
+    else {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    }
+    state = await api('load');
+    render();
+  } catch (e) {
+    $('view').innerHTML = `<div class="center">เปิดไม่สำเร็จ: ${esc(e.message)}<br><button class="btn" onclick="location.reload()">ลองใหม่</button></div>`;
+  }
+})();
+}
+</script>
+</body>
+</html>
