@@ -52,7 +52,7 @@ input[type=text],input[type=date]{width:100%;font:inherit;font-size:16px;padding
 </head>
 <body>
 <div id="demo" class="demo" hidden>โหมดทดลอง: ยังไม่ได้ใส่ LIFF_ID และ API_URL ข้อมูลเป็นตัวอย่าง</div>
-<div class="bar"><b>งานทีม Perkin</b><small id="me-label"></small></div>
+<div class="bar"><b>งานทีม Perkin</b><small><span id="me-label"></span><span id="sync" hidden> · กำลังอัปเดต…</span></small></div>
 <div class="tabs" id="tabs" role="tablist" hidden>
   <button role="tab" id="t-me" aria-selected="true">งานของฉัน</button>
   <button role="tab" id="t-team" aria-selected="false">งานทั้งทีม</button>
@@ -90,6 +90,16 @@ const days = d => Math.round((new Date(d + 'T00:00:00') - new Date(todayStr() + 
 
 let state = { me: null, team: [], freeNames: [], tasks: [] };
 let tab = 'me', pick = null, busy = false;
+const CACHE_KEY = 'perkin_team_state_v1';
+let syncing = 0;
+function setSync(d) { syncing += d; const el = $('sync'); if (el) el.hidden = syncing <= 0; }
+// ส่งไปหลังบ้านแบบเบื้องหลัง: หน้าจอเปลี่ยนทันที ไม่ต้องรอ
+async function bg(action, data) {
+  setSync(1);
+  try { state = await api(action, data); render(); }
+  catch (e) { toast(e.message); try { state = await api('load'); render(); } catch (_) {} }
+  finally { setSync(-1); }
+}
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
 
@@ -118,6 +128,7 @@ async function api(action, data = {}) {
   const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, idToken: liff.getIDToken(), ...data }) });
   const out = await res.json();
   if (!out.ok) throw new Error(out.error || 'เกิดข้อผิดพลาด');
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(out)); } catch (e) {}
   return out;
 }
 
@@ -156,7 +167,7 @@ function render() {
     const mine = state.tasks.filter(t => t.who === state.me).sort(byDue);
     const open = mine.filter(t => !t.done).length;
     h = `<p class="hello">สวัสดี ${esc(state.me)} · งานค้าง ${open} งาน</p>` +
-      (mine.length ? mine.map(t => { const [c, l] = status(t); return `<div class="task${t.done ? ' isdone' : ''}"><div class="n">${esc(t.name)}</div><div class="meta"><span>ส่ง ${esc(fmt(t.due))}</span><span class="chip ${c}">${l}</span></div>${t.done ? '' : `<button class="btn" data-done="${esc(t.id)}">เสร็จแล้ว ✅</button>`}</div>`; }).join('') : '<div class="empty">ยังไม่มีงาน 🎉</div>');
+      (mine.length ? mine.map(t => { const [c, l] = status(t); return `<div class="task${t.done ? ' isdone' : ''}"><div class="n">${esc(t.name)}</div><div class="meta"><span>ส่ง ${esc(fmt(t.due))}</span><span class="chip ${c}">${l}</span></div>${t.done ? '' : t.pending ? '<button class="btn" disabled>กำลังบันทึก…</button>' : `<button class="btn" data-done="${esc(t.id)}">เสร็จแล้ว ✅</button>`}</div>`; }).join('') : '<div class="empty">ยังไม่มีงาน 🎉</div>');
   } else {
     h = state.team.map(name => {
       const list = state.tasks.filter(t => t.who === name).sort(byDue);
@@ -197,8 +208,8 @@ document.addEventListener('click', e => {
   if (e.target.id === 'join') { const name = $('new-me').value.trim(); if (!name) return toast('พิมพ์ชื่อก่อน'); return run(async () => { state = await api('join', { name }); render(); toast('ยินดีต้อนรับ ' + state.me); }); }
   if (e.target.id === 'addmem') { const name = $('new-mem').value.trim(); if (!name) return toast('พิมพ์ชื่อก่อน'); return run(async () => { state = await api('addMember', { name }); render(); toast('เพิ่ม ' + name + ' แล้ว'); }); }
   const d = e.target.closest('[data-done]');
-  if (d) return run(async () => { const t = state.tasks.find(x => x.id === d.dataset.done); state = await api('done', { id: d.dataset.done }); render(); if (t) await sendToChat('✅ ส่งงานแล้ว: ' + t.name); });
-  if (e.target.id === 'summary') return run(async () => { state = await api('load'); render(); const ok = await sendToChat(summaryText()); if (ok) toast('ส่งสรุปลงกลุ่มแล้ว'); });
+  if (d) { const t = state.tasks.find(x => x.id === d.dataset.done); if (!t || t.done) return; t.done = true; render(); sendToChat('✅ ส่งงานแล้ว: ' + t.name); bg('done', { id: t.id }); return; }
+  if (e.target.id === 'summary') return run(async () => { const ok = await sendToChat(summaryText()); if (ok) toast('ส่งสรุปลงกลุ่มแล้ว'); bg('load'); });
   if (e.target.id === 'add') { pick = state.team[0] || null; renderWho(); $('f-name').value = ''; $('f-due').value = shift(3); $('sheet').classList.add('on'); $('f-name').focus(); return; }
   const w = e.target.closest('[data-w]'); if (w) { pick = w.dataset.w; renderWho(); return; }
   if (e.target.id === 'f-cancel' || e.target.id === 'sheet') $('sheet').classList.remove('on');
@@ -210,25 +221,29 @@ $('form').addEventListener('submit', e => {
   e.preventDefault();
   const task = $('f-name').value.trim(), due = $('f-due').value;
   if (!task || !due || !pick) return toast('กรอกชื่องาน เลือกคน และวันส่งให้ครบ');
-  run(async () => {
-    state = await api('add', { task, who: pick, due });
-    $('sheet').classList.remove('on'); render();
-    await sendToChat('📌 งานใหม่\nงาน: ' + task + '\nคนทำ: ' + pick + '\nส่ง: ' + fmt(due));
-  });
+  state.tasks.push({ id: 'tmp' + Date.now(), name: task, who: pick, due, done: false, pending: true });
+  $('sheet').classList.remove('on'); render();
+  sendToChat('📌 งานใหม่\nงาน: ' + task + '\nคนทำ: ' + pick + '\nส่ง: ' + fmt(due));
+  bg('add', { task, who: pick, due });
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('sheet').classList.remove('on'); });
 
 /* ---------- เริ่มต้น ---------- */
 (async () => {
   try {
+    let cached = null;
+    if (!DEMO) { try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {} }
+    if (cached && cached.me) { state = cached; render(); setSync(1); }
     if (DEMO) { $('demo').hidden = false; }
     else {
       await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
     }
     state = await api('load');
+    if (cached && cached.me) setSync(-1);
     render();
   } catch (e) {
+    if (state.me) { setSync(-syncing); toast('โหลดข้อมูลล่าสุดไม่สำเร็จ แสดงข้อมูลเดิมไว้ก่อน'); return; }
     $('view').innerHTML = `<div class="center">เปิดไม่สำเร็จ: ${esc(e.message)}<br><button class="btn" onclick="location.reload()">ลองใหม่</button></div>`;
   }
 })();
