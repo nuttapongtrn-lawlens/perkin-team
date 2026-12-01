@@ -21,8 +21,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans
 .cal .wd{text-align:center;font-size:12px;color:var(--mut);padding:4px 0}
 .cal .d{min-height:50px;background:var(--card);border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;color:var(--ink);padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:3px}
 .cal .d.out{visibility:hidden}.cal .d.today{border-color:var(--g);font-weight:700}.cal .d.sel{background:var(--g);color:#fff;border-color:var(--g)}
-.dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:36px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--g)}.dots i.late{background:var(--red)}.dots i.ok{background:#bbb}
-.d.sel .dots i{background:#fff}
+.dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:36px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--g)}.dots i.late{background:var(--red)}.dots i.ok{background:none;width:auto;height:auto;font-style:normal;font-size:10px;line-height:8px;color:var(--gd);font-weight:700}
+.tick{font:inherit;font-size:13px;border:1px solid var(--g);background:none;color:var(--gd);border-radius:8px;padding:4px 8px;margin-left:6px;white-space:nowrap}
+.d.sel .dots i{background:#fff}.d.sel .dots i.ok{background:none;color:#fff}
 main{padding:14px;max-width:560px;margin:0 auto}
 .hello{color:var(--mut);margin:2px 0 12px}
 .task{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
@@ -207,11 +208,11 @@ function renderCal() {
   for (let i = 0; i < first; i++) cells += '<div class="d out"></div>';
   for (let d = 1; d <= count; d++) {
     const key = ymd(new Date(y, m, d)), list = byDay[key] || [];
-    const dots = list.slice(0, 6).map(t => `<i class="${t.done ? 'ok' : days(t.due) < 0 ? 'late' : ''}"></i>`).join('');
+    const dots = list.slice(0, 6).map(t => t.done ? '<i class="ok">✓</i>' : `<i class="${days(t.due) < 0 ? 'late' : ''}"></i>`).join('');
     cells += `<button class="d${key === today ? ' today' : ''}${key === calSel ? ' sel' : ''}" data-day="${key}">${d}<span class="dots">${dots}</span></button>`;
   }
   const list = (byDay[calSel] || []).slice().sort((a, b) => a.done - b.done);
-  const rows = list.length ? list.map(t => { const [c, l] = status(t); return `<div class="row${c === 'c-late' ? ' late' : ''}"><span>${esc(t.name)} · <b>${esc(t.who)}</b></span><span class="chip ${c}">${l}</span></div>`; }).join('') : '<div class="row"><span style="color:var(--mut)">ไม่มีงานส่งวันนี้</span></div>';
+  const rows = list.length ? list.map(t => { const [c, l] = status(t); const tick = !t.done && !t.pending && t.who === state.me ? `<button class="tick" data-done="${esc(t.id)}">☐ ติ๊กเสร็จ</button>` : ''; return `<div class="row${c === 'c-late' ? ' late' : ''}"><span${t.done ? ' style="text-decoration:line-through;color:var(--mut)"' : ''}>${t.done ? '✅ ' : ''}${esc(t.name)} · <b>${esc(t.who)}</b></span><span style="display:flex;align-items:center">${t.done ? '' : `<span class="chip ${c}">${l}</span>`}${tick}</span></div>`; }).join('') : '<div class="row"><span style="color:var(--mut)">ไม่มีงานส่งวันนี้</span></div>';
   $('view').innerHTML = `<div class="calhead"><button data-mon="-1" aria-label="เดือนก่อน">‹</button><b>${MONTH_TH[m]} ${y + 543}</b><button data-mon="1" aria-label="เดือนถัดไป">›</button></div>` +
     `<div class="cal">${cells}</div>` +
     `<div class="person" style="margin-top:14px"><div class="ph">งานส่ง ${esc(fmt(calSel))}<span>${list.length} งาน</span></div>${rows}</div>` +
