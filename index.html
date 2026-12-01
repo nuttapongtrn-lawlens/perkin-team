@@ -283,7 +283,13 @@ document.addEventListener('click', e => {
   const monBtn = e.target.closest('[data-mon]'); if (monBtn) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(monBtn.dataset.mon), 1); renderCal(); return; }
   const d = e.target.closest('[data-done]');
   if (d) { const t = state.tasks.find(x => x.id === d.dataset.done); if (!t || t.done) return; t.done = true; render(); sendToChat('✅ ส่งงานแล้ว: ' + t.name); bg('done', { id: t.id }); return; }
-  if (e.target.id === 'summary') { toast('กำลังส่งสรุป…'); sendToChat(summaryText()).then(ok => { if (ok) toast('ส่งสรุปลงกลุ่มแล้ว ✅'); }); bg('load'); return; }
+  if (e.target.id === 'summary') return run(async () => {
+    toast('กำลังโหลดงานล่าสุด…', 15000);
+    try { state = await api('load'); render(); } catch (err) { toast('โหลดงานล่าสุดไม่สำเร็จ ลองใหม่อีกครั้ง', 5000); return; }
+    toast('กำลังส่งสรุป…');
+    const ok = await sendToChat(summaryText());
+    if (ok) toast('ส่งสรุปลงกลุ่มแล้ว ✅');
+  });
   if (e.target.id === 'add') { openSheet(null); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { const t = state.tasks.find(x => x.id === ed.dataset.edit); if (t) openSheet(t); return; }
   const w = e.target.closest('[data-w]'); if (w) { pick = w.dataset.w; renderWho(); return; }
