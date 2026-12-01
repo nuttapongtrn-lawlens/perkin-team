@@ -57,7 +57,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #9be3b6;outline-offse
 label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
 input[type=text],input[type=date]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:46px}
 .two{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:92vw;text-align:center}
+.toast{white-space:pre-line;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:92vw;text-align:center}
 .toast.on{display:block}
 .demo{background:#fff6d6;color:#6b5200;font-size:13px;text-align:center;padding:6px}
 </style>
@@ -116,7 +116,7 @@ async function bg(action, data) {
   finally { setSync(-1); }
 }
 
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms || 2600); }
 
 /* ---------- เชื่อมหลังบ้าน ---------- */
 const demoDb = {
@@ -154,10 +154,37 @@ function canSend() {
   const c = liff.getContext();
   return !!c && ['utou', 'group', 'room'].includes(c.type);
 }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+// ส่งไม่ได้ → คัดลอกข้อความไว้ให้วางในกลุ่มเอง (ไม่ให้งานเงียบหาย)
+async function fallbackCopy(text, why) {
+  const ok = await copyText(text);
+  toast((why ? why + '\n' : '') + (ok ? 'คัดลอกข้อความไว้แล้ว กดวางในกลุ่มได้เลย' : 'ส่งไม่สำเร็จ'), 6000);
+  return false;
+}
 async function sendToChat(text) {
-  if (!canSend()) { toast(DEMO ? 'โหมดทดลอง: ของจริงจะส่งข้อความนี้ลงกลุ่ม' : 'เปิดจากลิงก์ในกลุ่มไลน์ เพื่อส่งข้อความลงกลุ่ม'); return false; }
-  try { await liff.sendMessages([{ type: 'text', text: text.slice(0, 4900) }]); return true; }
-  catch (e) { toast('ส่งข้อความลงกลุ่มไม่สำเร็จ'); return false; }
+  text = text.slice(0, 4900);
+  if (DEMO) { toast('โหมดทดลอง: ของจริงจะส่งข้อความนี้ลงกลุ่ม'); return false; }
+  if (!liff.isInClient()) return fallbackCopy(text, 'ไม่ได้เปิดในแอปไลน์');
+  const c = liff.getContext();
+  if (!c || !['utou', 'group', 'room'].includes(c.type)) return fallbackCopy(text, 'ต้องกดลิงก์จากในกลุ่มไลน์ถึงจะส่งได้');
+  try {
+    if (liff.permission && liff.permission.query) {
+      const p = await liff.permission.query('chat_message.write');
+      if (p && p.state === 'prompt') await liff.permission.requestAll();
+    }
+  } catch (e) {}
+  try {
+    await Promise.race([
+      liff.sendMessages([{ type: 'text', text }]),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('หมดเวลา')), 10000))
+    ]);
+    return true;
+  } catch (e) {
+    return fallbackCopy(text, 'ส่งลงกลุ่มไม่สำเร็จ (' + ((e && (e.code || e.message)) || 'ไม่ทราบสาเหตุ') + ')');
+  }
 }
 
 /* ---------- แสดงผล ---------- */
@@ -256,7 +283,7 @@ document.addEventListener('click', e => {
   const monBtn = e.target.closest('[data-mon]'); if (monBtn) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(monBtn.dataset.mon), 1); renderCal(); return; }
   const d = e.target.closest('[data-done]');
   if (d) { const t = state.tasks.find(x => x.id === d.dataset.done); if (!t || t.done) return; t.done = true; render(); sendToChat('✅ ส่งงานแล้ว: ' + t.name); bg('done', { id: t.id }); return; }
-  if (e.target.id === 'summary') return run(async () => { const ok = await sendToChat(summaryText()); if (ok) toast('ส่งสรุปลงกลุ่มแล้ว'); bg('load'); });
+  if (e.target.id === 'summary') { toast('กำลังส่งสรุป…'); sendToChat(summaryText()).then(ok => { if (ok) toast('ส่งสรุปลงกลุ่มแล้ว ✅'); }); bg('load'); return; }
   if (e.target.id === 'add') { openSheet(null); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { const t = state.tasks.find(x => x.id === ed.dataset.edit); if (t) openSheet(t); return; }
   const w = e.target.closest('[data-w]'); if (w) { pick = w.dataset.w; renderWho(); return; }
