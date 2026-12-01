@@ -95,10 +95,10 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 
 /* ---------- เชื่อมหลังบ้าน ---------- */
 const demoDb = {
-  team: [{ name: 'นนท์', uid: 'demo' }, { name: 'นัชชา', uid: 'x' }, { name: 'ภู', uid: 'x' }, { name: 'ตอง', uid: '' }],
+  team: [{ name: 'นนท์', uid: 'demo' }, { name: 'นัชชา', uid: 'x' }, { name: 'ภู', uid: 'x' }, { name: 'เปตอง', uid: '' }],
   tasks: [
     { id: 'a1', name: 'ทักร้านขอราคาเซ็ตสมุด', who: 'นนท์', due: shift(2), done: false },
-    { id: 'a2', name: 'ทำคลิป TikTok โปรปีใหม่', who: 'ตอง', due: shift(4), done: false },
+    { id: 'a2', name: 'ทำคลิป TikTok โปรปีใหม่', who: 'เปตอง', due: shift(4), done: false },
     { id: 'a3', name: 'ส่งข่าวครึ่งเดือนให้ทีม', who: 'นัชชา', due: shift(-1), done: false },
     { id: 'a4', name: 'ระบบลิงก์ชวนเพื่อน', who: 'ภู', due: shift(9), done: false }
   ]
@@ -107,10 +107,12 @@ function shift(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.g
 
 async function api(action, data = {}) {
   if (DEMO) {
-    const meRow = demoDb.team.find(t => t.uid === 'demo');
-    const me = meRow ? meRow.name : null;
+    if (action === 'join') demoDb.team.push({ name: data.name, uid: 'demo' });
+    if (action === 'addMember') demoDb.team.push({ name: data.name, uid: '' });
+    if (action === 'register') { const r = demoDb.team.find(t => t.name === data.name); if (r) r.uid = 'demo'; }
     if (action === 'add') demoDb.tasks.push({ id: 'd' + Date.now(), name: data.task, who: data.who, due: data.due, done: false });
     if (action === 'done') { const t = demoDb.tasks.find(t => t.id === data.id); if (t) t.done = true; }
+    const meRow = demoDb.team.find(t => t.uid === 'demo'); const me = meRow ? meRow.name : null;
     return { ok: true, me, team: demoDb.team.map(t => t.name), freeNames: demoDb.team.filter(t => !t.uid).map(t => t.name), tasks: demoDb.tasks };
   }
   const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, idToken: liff.getIDToken(), ...data }) });
@@ -162,7 +164,7 @@ function render() {
       const late = openList.filter(t => days(t.due) < 0).length;
       const rows = openList.length ? openList.map(t => { const [c, l] = status(t); return `<div class="row${c === 'c-late' ? ' late' : ''}"><span>${esc(t.name)}</span><span class="chip ${c}">${l}</span></div>`; }).join('') : '<div class="row"><span style="color:var(--mut)">ไม่มีงานค้าง</span></div>';
       return `<div class="person"><div class="ph">${esc(name)}<span>ค้าง ${openList.length}${late ? ` · <b style="color:var(--red)">เลยกำหนด ${late}</b>` : ''}</span></div>${rows}</div>`;
-    }).join('') + `<div class="actions"><button class="btn dark" id="add">+ สั่งงาน</button><button class="btn" id="summary">📋 ส่งสรุปลงกลุ่ม</button></div>`;
+    }).join('') + `<div class="actions"><button class="btn dark" id="add">+ สั่งงาน</button><button class="btn" id="summary">📋 ส่งสรุปลงกลุ่ม</button></div><div style="margin-top:18px"><input type="text" id="new-mem" maxlength="30" placeholder="ชื่อคนใหม่ในทีม"><button class="btn ghost" id="addmem">+ เพิ่มคนในทีม</button></div>`;
   }
   $('view').innerHTML = h;
 }
@@ -170,7 +172,9 @@ function render() {
 function renderRegister() {
   $('tabs').hidden = true;
   $('view').innerHTML = `<p class="hello">ครั้งแรก เลือกชื่อของคุณในทีม (เลือกครั้งเดียว)</p>` +
-    (state.freeNames.length ? `<div class="pick">${state.freeNames.map(n => `<button class="pill" data-reg="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '<div class="empty">ไม่มีชื่อว่าง ให้คุณนนท์เพิ่มชื่อในแท็บ "ทีม" ของชีต</div>');
+    (state.freeNames.length ? `<div class="pick">${state.freeNames.map(n => `<button class="pill" data-reg="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '') +
+    `<p class="hello" style="margin-top:22px">ไม่มีชื่อคุณ? พิมพ์ชื่อแล้วกดเพิ่ม</p>` +
+    `<input type="text" id="new-me" maxlength="30" placeholder="ชื่อเล่นของคุณ"><button class="btn" id="join">+ เพิ่มชื่อฉัน</button>`;
 }
 
 function summaryText() {
@@ -190,6 +194,8 @@ async function run(fn) { if (busy) return; busy = true; try { await fn(); } catc
 document.addEventListener('click', e => {
   const reg = e.target.closest('[data-reg]');
   if (reg) return run(async () => { state = await api('register', { name: reg.dataset.reg }); render(); toast('ยินดีต้อนรับ ' + state.me); });
+  if (e.target.id === 'join') { const name = $('new-me').value.trim(); if (!name) return toast('พิมพ์ชื่อก่อน'); return run(async () => { state = await api('join', { name }); render(); toast('ยินดีต้อนรับ ' + state.me); }); }
+  if (e.target.id === 'addmem') { const name = $('new-mem').value.trim(); if (!name) return toast('พิมพ์ชื่อก่อน'); return run(async () => { state = await api('addMember', { name }); render(); toast('เพิ่ม ' + name + ' แล้ว'); }); }
   const d = e.target.closest('[data-done]');
   if (d) return run(async () => { const t = state.tasks.find(x => x.id === d.dataset.done); state = await api('done', { id: d.dataset.done }); render(); if (t) await sendToChat('✅ ส่งงานแล้ว: ' + t.name); });
   if (e.target.id === 'summary') return run(async () => { state = await api('load'); render(); const ok = await sendToChat(summaryText()); if (ok) toast('ส่งสรุปลงกลุ่มแล้ว'); });
