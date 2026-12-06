@@ -36,6 +36,9 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px sol
 .chip{font-size:13px;border-radius:999px;padding:2px 10px;font-weight:600;white-space:nowrap}
 .c-todo{background:#eef1f4;color:var(--mut)}.c-late{background:#fde8e8;color:var(--red)}.c-soon{background:#fdf3e1;color:var(--amber)}.c-done{background:#e3f7ea;color:var(--gd)}
 .btn{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--g);color:#fff;font:inherit;font-weight:700;margin-top:10px}
+.imgs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.imgs a,.imgs span.th{position:relative;display:block;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#eee}.imgs img{width:100%;height:100%;object-fit:cover;display:block}
+.imgs .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:13px;line-height:22px;padding:0}
+.imgs .gone{opacity:.3}.pick-img{display:block;border:1px dashed var(--line);border-radius:12px;padding:12px;text-align:center;color:var(--mut);margin-top:4px}
 .btn.dark{background:var(--ink)}.btn.danger{background:none;border:1px solid var(--red);color:var(--red)}.btn.danger.sure{background:var(--red);color:#fff}.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
 .btn:disabled{opacity:.5}
 button:focus-visible,input:focus-visible{outline:3px solid #9be3b6;outline-offset:2px}
@@ -83,6 +86,10 @@ input[type=text],input[type=date]{width:100%;font:inherit;font-size:16px;padding
     <input type="date" id="f-due" required>
     <label for="f-note">รายละเอียด (ไม่ใส่ก็ได้)</label>
     <textarea id="f-note" maxlength="1000" placeholder="เช่น ขั้นตอน ลิงก์ หรือสิ่งที่ต้องส่ง"></textarea>
+    <label>แนบรูป (ไม่ใส่ก็ได้ สูงสุด 4 รูป)</label>
+    <div class="imgs" id="f-imgs"></div>
+    <label class="pick-img" for="f-file">📎 เลือกรูป</label>
+    <input type="file" id="f-file" accept="image/*" multiple hidden>
     <div class="two"><button type="button" class="btn ghost" id="f-cancel" style="margin:0">ยกเลิก</button><button type="submit" class="btn" id="f-submit" style="margin:0">สั่งงาน</button></div>
     <button type="button" class="btn danger" id="f-del" hidden>🗑️ ลบงานนี้</button>
   </form>
@@ -215,13 +222,13 @@ function render() {
     const mine = state.tasks.filter(t => t.who === state.me).sort(byDue);
     const open = mine.filter(t => !t.done).length;
     h = `<p class="hello">สวัสดี ${esc(state.me)} · งานค้าง ${open} งาน</p>` +
-      (mine.length ? mine.map(t => { const [c, l] = status(t); return `<div class="task${t.done ? ' isdone' : ''}"><div class="n">${esc(t.name)}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}<div class="meta"><span>ส่ง ${esc(fmt(t.due))}</span><span class="chip ${c}">${l}</span>${editBtn(t)}</div>${t.done ? (t.pending ? '' : `<button class="btn ghost" data-undone="${esc(t.id)}">↩️ กดผิด ยังไม่เสร็จ</button>`) : t.pending ? '<button class="btn" disabled>กำลังบันทึก…</button>' : `<button class="btn" data-done="${esc(t.id)}">เสร็จแล้ว ✅</button>`}</div>`; }).join('') : '<div class="empty">ยังไม่มีงาน 🎉</div>');
+      (mine.length ? mine.map(t => { const [c, l] = status(t); return `<div class="task${t.done ? ' isdone' : ''}"><div class="n">${esc(t.name)}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}${imgsHtml(t)}<div class="meta"><span>ส่ง ${esc(fmt(t.due))}</span><span class="chip ${c}">${l}</span>${editBtn(t)}</div>${t.done ? (t.pending ? '' : `<button class="btn ghost" data-undone="${esc(t.id)}">↩️ กดผิด ยังไม่เสร็จ</button>`) : t.pending ? '<button class="btn" disabled>กำลังบันทึก…</button>' : `<button class="btn" data-done="${esc(t.id)}">เสร็จแล้ว ✅</button>`}</div>`; }).join('') : '<div class="empty">ยังไม่มีงาน 🎉</div>');
   } else {
     h = state.team.map(name => {
       const list = state.tasks.filter(t => t.who === name).sort(byDue);
       const openList = list.filter(t => !t.done);
       const late = openList.filter(t => days(t.due) < 0).length;
-      const rows = openList.length ? openList.map(t => { const [c, l] = status(t); return `<div class="row${c === 'c-late' ? ' late' : ''}"><span>${esc(t.name)}${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</span><span style="display:flex;align-items:center"><span class="chip ${c}">${l}</span>${editBtn(t)}</span></div>`; }).join('') : '<div class="row"><span style="color:var(--mut)">ไม่มีงานค้าง</span></div>';
+      const rows = openList.length ? openList.map(t => { const [c, l] = status(t); return `<div class="row${c === 'c-late' ? ' late' : ''}"><span>${esc(t.name)}${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}${imgsHtml(t)}</span><span style="display:flex;align-items:center"><span class="chip ${c}">${l}</span>${editBtn(t)}</span></div>`; }).join('') : '<div class="row"><span style="color:var(--mut)">ไม่มีงานค้าง</span></div>';
       return `<div class="person"><div class="ph">${esc(name)}<span>ค้าง ${openList.length}${late ? ` · <b style="color:var(--red)">เลยกำหนด ${late}</b>` : ''}</span></div>${rows}</div>`;
     }).join('') + `<div class="actions"><button class="btn dark" id="add">+ สั่งงาน</button><button class="btn" id="summary">📋 ส่งสรุปลงกลุ่ม</button></div><div style="margin-top:18px"><input type="text" id="new-mem" maxlength="30" placeholder="ชื่อคนใหม่ในทีม"><button class="btn ghost" id="addmem">+ เพิ่มคนในทีม</button></div>`;
   }
@@ -296,6 +303,8 @@ document.addEventListener('click', e => {
     if (ok) toast('ส่งสรุปลงกลุ่มแล้ว ✅');
   });
   if (e.target.id === 'add') { openSheet(null); return; }
+  const ki = e.target.closest('[data-kimg]'); if (ki) { const k = keepImgs.find(x => x.id === ki.dataset.kimg); if (k) k.keep = !k.keep; renderFormImgs(); return; }
+  const ni = e.target.closest('[data-nimg]'); if (ni) { const [f] = newFiles.splice(Number(ni.dataset.nimg), 1); if (f) URL.revokeObjectURL(f.url); renderFormImgs(); return; }
   if (e.target.id === 'f-del') {
     const b = $('f-del');
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'กดอีกครั้งเพื่อยืนยันลบ'; return; }
@@ -310,6 +319,38 @@ document.addEventListener('click', e => {
   const w = e.target.closest('[data-w]'); if (w) { pick = w.dataset.w; renderWho(); return; }
   if (e.target.id === 'f-cancel' || e.target.id === 'sheet') $('sheet').classList.remove('on');
 });
+const MAX_IMGS = 4;
+const thumb = id => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w400';
+const fullImg = id => 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view';
+function imgsHtml(t) {
+  const ids = t.images || [];
+  if (!ids.length && !t.pendingImgs) return '';
+  return `<div class="imgs">${ids.map(id => `<a href="${fullImg(id)}" target="_blank" rel="noopener"><img src="${thumb(id)}" alt="รูปแนบ" loading="lazy"></a>`).join('')}${t.pendingImgs ? `<span class="th" style="display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut)">กำลังอัปโหลด…</span>` : ''}</div>`;
+}
+// ย่อรูปก่อนส่ง (ด้านยาวไม่เกิน 1280px, JPEG) ให้ส่งเร็วและไม่เกินขนาด
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error('อ่านรูปไม่ได้'));
+    r.onload = () => {
+      const im = new Image();
+      im.onerror = () => rej(new Error('ไฟล์นี้ไม่ใช่รูป'));
+      im.onload = () => {
+        const k = Math.min(1, 1280 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res({ name: (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.8).split(',')[1] });
+      };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+let keepImgs = [], newFiles = [];
+function renderFormImgs() {
+  $('f-imgs').innerHTML = keepImgs.map(k => `<span class="th${k.keep ? '' : ' gone'}"><img src="${thumb(k.id)}" alt="รูปแนบ"><button type="button" class="x" data-kimg="${esc(k.id)}" aria-label="ลบรูป">${k.keep ? '×' : '↺'}</button></span>`).join('') +
+    newFiles.map((f, i) => `<span class="th"><img src="${f.url}" alt="รูปใหม่"><button type="button" class="x" data-nimg="${i}" aria-label="ลบรูป">×</button></span>`).join('');
+}
 function editBtn(t) { return t.done || t.pending ? '' : `<button class="edit" data-edit="${esc(t.id)}">✏️ แก้ไข</button>`; }
 let editId = null;
 function openSheet(t) {
@@ -317,6 +358,7 @@ function openSheet(t) {
   pick = t ? t.who : (state.team[0] || null); renderWho();
   $('f-title').textContent = t ? '✏️ แก้ไขงาน' : '+ สั่งงานใหม่';
   $('f-submit').textContent = t ? 'บันทึก' : 'สั่งงาน';
+  keepImgs = (t && t.images || []).map(id => ({ id, keep: true })); newFiles.forEach(f => URL.revokeObjectURL(f.url)); newFiles = []; $('f-file').value = ''; renderFormImgs();
   $('f-del').hidden = !t; $('f-del').classList.remove('sure'); $('f-del').textContent = '🗑️ ลบงานนี้';
   $('f-name').value = t ? t.name : ''; $('f-due').value = t ? t.due : shift(3); $('f-note').value = t ? (t.note || '') : '';
   $('sheet').classList.add('on'); $('f-name').focus();
@@ -325,8 +367,24 @@ function renderWho() { $('f-who').innerHTML = state.team.map(n => `<button type=
 $('t-me').onclick = () => { tab = 'me'; render(); };
 $('t-team').onclick = () => { tab = 'team'; render(); };
 $('t-cal').onclick = () => { tab = 'cal'; render(); };
-$('form').addEventListener('submit', e => {
+$('f-file').addEventListener('change', e => {
+  const room = MAX_IMGS - keepImgs.filter(k => k.keep).length - newFiles.length;
+  const files = [...e.target.files].filter(f => /^image\//.test(f.type));
+  if (files.length > room) toast('แนบได้สูงสุด ' + MAX_IMGS + ' รูปต่องาน');
+  files.slice(0, Math.max(0, room)).forEach(f => newFiles.push({ file: f, url: URL.createObjectURL(f) }));
+  e.target.value = ''; renderFormImgs();
+});
+$('form').addEventListener('submit', async e => {
   e.preventDefault();
+  let images = [];
+  if (newFiles.length) {
+    $('f-submit').disabled = true; $('f-submit').textContent = 'กำลังเตรียมรูป…';
+    try { images = await Promise.all(newFiles.map(f => shrink(f.file))); }
+    catch (err) { toast(err.message); $('f-submit').disabled = false; $('f-submit').textContent = editId ? 'บันทึก' : 'สั่งงาน'; return; }
+    $('f-submit').disabled = false;
+  }
+  const keep = keepImgs.filter(k => k.keep).map(k => k.id);
+  const imgNote = images.length ? '\n📎 แนบรูป ' + images.length + ' รูป' : '';
   const task = $('f-name').value.trim(), due = $('f-due').value, note = $('f-note').value.trim();
   if (!task || !due || !pick) return toast('กรอกชื่องาน เลือกคน และวันส่งให้ครบ');
   if (editId) {
@@ -336,18 +394,21 @@ $('form').addEventListener('submit', e => {
     if (t.who !== pick) ch.push('คนทำ: ' + t.who + ' → ' + pick);
     if (t.due !== due) ch.push('วันส่ง: ' + fmt(t.due) + ' → ' + fmt(due));
     if ((t.note || '') !== note) ch.push('รายละเอียด: ' + (note || '(ลบออก)'));
+    const removed = (t.images || []).length - keep.length;
+    if (images.length) ch.push('📎 แนบรูปเพิ่ม ' + images.length + ' รูป');
+    if (removed > 0) ch.push('🗑️ เอารูปออก ' + removed + ' รูป');
     $('sheet').classList.remove('on');
     if (!ch.length) return toast('ไม่มีอะไรเปลี่ยน');
     const id = t.id, oldName = t.name;
-    Object.assign(t, { name: task, who: pick, due, note, pending: true }); render();
+    Object.assign(t, { name: task, who: pick, due, note, images: keep, pendingImgs: images.length > 0, pending: true }); render();
     sendToChat('✏️ แก้ไขงาน: ' + oldName + '\n' + ch.join('\n'));
-    bg('edit', { id, task, who: pick, due, note });
+    bg('edit', { id, task, who: pick, due, note, keep, images });
     return;
   }
-  state.tasks.push({ id: 'tmp' + Date.now(), name: task, who: pick, due, note, done: false, pending: true });
+  state.tasks.push({ id: 'tmp' + Date.now(), name: task, who: pick, due, note, images: [], pendingImgs: images.length > 0, done: false, pending: true });
   $('sheet').classList.remove('on'); render();
-  sendToChat('📌 งานใหม่\nงาน: ' + task + '\nคนทำ: ' + pick + '\nส่ง: ' + fmt(due) + (note ? '\nรายละเอียด: ' + note : ''));
-  bg('add', { task, who: pick, due, note });
+  sendToChat('📌 งานใหม่\nงาน: ' + task + '\nคนทำ: ' + pick + '\nส่ง: ' + fmt(due) + (note ? '\nรายละเอียด: ' + note : '') + imgNote);
+  bg('add', { task, who: pick, due, note, images });
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('sheet').classList.remove('on'); });
 
